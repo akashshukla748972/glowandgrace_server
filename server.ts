@@ -20,7 +20,29 @@ const httpServer = createServer(app);
 initSockets(httpServer);
 
 // Middleware
-app.use(cors({ origin: "*", credentials: true }));
+// Configure CORS: allow origins from env `CORS_ORIGIN` (comma-separated).
+// If `CORS_ORIGIN` is not set, allow all origins for development.
+const rawOrigins = process.env.CORS_ORIGIN || "";
+const allowedOrigins = rawOrigins.split(",").map((s) => s.trim()).filter(Boolean);
+
+const corsOptions = {
+  origin: (origin: string | undefined, callback: (err: Error | null, allow?: boolean) => void) => {
+    // Allow requests with no origin (like curl, Postman, mobile apps)
+    if (!origin) return callback(null, true);
+
+    // If no allowed origins configured, allow all origins (dev fallback)
+    if (allowedOrigins.length === 0 || allowedOrigins.includes("*")) return callback(null, true);
+
+    if (allowedOrigins.includes(origin)) return callback(null, true);
+
+    return callback(new Error("CORS policy: This origin is not allowed."));
+  },
+  credentials: true,
+  optionsSuccessStatus: 200,
+  exposedHeaders: ["Authorization"],
+};
+
+app.use(cors(corsOptions));
 app.use(express.json());
 
 // Routes
